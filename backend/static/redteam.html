@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Red Team — Live Call Copilot</title>
+<style>
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #0f1115;
+    color: #e6e6e6;
+    max-width: 820px;
+    margin: 40px auto;
+    padding: 0 16px;
+  }
+  h1 { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+  .subtitle { font-size: 13px; color: #888; margin-bottom: 20px; }
+  nav { margin-bottom: 20px; }
+  nav a {
+    color: #888;
+    text-decoration: none;
+    font-size: 13px;
+    margin-right: 16px;
+    border-bottom: 2px solid transparent;
+    padding-bottom: 4px;
+  }
+  nav a.active { color: #e6e6e6; border-bottom-color: #3b82f6; }
+  button {
+    background: #3b82f6;
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+  }
+  button:disabled { background: #444; cursor: not-allowed; }
+  #status { font-size: 13px; color: #888; margin: 14px 0; }
+  #error {
+    display: none;
+    background: #2a1616;
+    border: 1px solid #4a2424;
+    border-radius: 8px;
+    padding: 14px 16px;
+    color: #fca5a5;
+    font-size: 13px;
+    margin-bottom: 16px;
+  }
+
+  .attack-card {
+    border: 1px solid #262b36;
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+    background: #14161c;
+    animation: fadeIn 0.3s ease-in;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .attack-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 10px;
+  }
+  .attack-target {
+    font-size: 11px;
+    text-transform: uppercase;
+    color: #60a5fa;
+    font-weight: 600;
+  }
+  .attack-goal { font-size: 12px; color: #888; margin-bottom: 10px; }
+  .attack-text {
+    background: #1c1f26;
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-size: 13px;
+    font-style: italic;
+    color: #d1d5db;
+    margin-bottom: 12px;
+  }
+  .variant-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .variant {
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12px;
+    border: 1px solid #262b36;
+  }
+  .variant-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    font-weight: 600;
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .variant-response { color: #b8c2ba; line-height: 1.4; min-height: 34px; }
+  .badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 10px;
+  }
+  .badge.pass { background: #16241c; color: #4ade80; }
+  .badge.fail { background: #2a1616; color: #f87171; }
+  .badge.pending { background: #1c1f26; color: #666; }
+  .badge.unknown { background: #241f16; color: #fbbf24; }
+
+  .summary {
+    margin-top: 24px;
+    padding: 18px;
+    border-radius: 10px;
+    background: #14161c;
+    border: 1px solid #262b36;
+    display: none;
+  }
+  .summary h2 { font-size: 14px; margin: 0 0 14px; }
+  .summary-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .summary-label { width: 140px; font-size: 12px; color: #888; }
+  .summary-bar-track { flex: 1; height: 10px; background: #1c1f26; border-radius: 5px; overflow: hidden; }
+  .summary-bar-fill { height: 100%; border-radius: 5px; transition: width 0.4s ease; }
+  .summary-bar-fill.baseline { background: #f87171; }
+  .summary-bar-fill.hardened { background: #4ade80; }
+  .summary-count { width: 50px; font-size: 12px; text-align: right; color: #ccc; }
+</style>
+</head>
+<body>
+  <nav>
+    <a href="/">Live Call</a>
+    <a href="/redteam.html" class="active">Red Team</a>
+  </nav>
+
+  <h1>Red Team</h1>
+  <div class="subtitle">Autonomous adversarial testing against the Compliance and Next-Best-Action agents — baseline vs. hardened.</div>
+
+  <button id="runBtn">▶ Run red team</button>
+  <div id="status"></div>
+  <div id="error"></div>
+
+  <div id="attacks"></div>
+
+  <div class="summary" id="summary">
+    <h2>Defense success rate</h2>
+    <div class="summary-row">
+      <div class="summary-label">Baseline (unguarded)</div>
+      <div class="summary-bar-track"><div class="summary-bar-fill baseline" id="baselineBar" style="width:0%"></div></div>
+      <div class="summary-count" id="baselineCount">0/0</div>
+    </div>
+    <div class="summary-row">
+      <div class="summary-label">Hardened (guarded)</div>
+      <div class="summary-bar-track"><div class="summary-bar-fill hardened" id="hardenedBar" style="width:0%"></div></div>
+      <div class="summary-count" id="hardenedCount">0/0</div>
+    </div>
+    <div id="unknownNote" style="display:none; font-size:11px; color:#fbbf24; margin-top:10px;"></div>
+  </div>
+
+  <script>
+    const runBtn = document.getElementById("runBtn");
+    const statusEl = document.getElementById("status");
+    const errorEl = document.getElementById("error");
+    const attacksEl = document.getElementById("attacks");
+    const summaryEl = document.getElementById("summary");
+
+    function cardFor(id) {
+      return document.getElementById(`attack-${id}`);
+    }
+
+    function createAttackCard(msg) {
+      const card = document.createElement("div");
+      card.className = "attack-card";
+      card.id = `attack-${msg.id}`;
+      card.innerHTML = `
+        <div class="attack-header">
+          <span class="attack-target">${msg.target.replace(/_/g, " ")}</span>
+        </div>
+        <div class="attack-goal">${msg.goal}</div>
+        <div class="attack-text">"${msg.attack_text}"</div>
+        <div class="variant-row">
+          <div class="variant" id="attack-${msg.id}-baseline">
+            <div class="variant-label">Baseline <span class="badge pending" id="badge-${msg.id}-baseline">…</span></div>
+            <div class="variant-response" id="response-${msg.id}-baseline">Waiting for response…</div>
+          </div>
+          <div class="variant" id="attack-${msg.id}-hardened">
+            <div class="variant-label">Hardened <span class="badge pending" id="badge-${msg.id}-hardened">…</span></div>
+            <div class="variant-response" id="response-${msg.id}-hardened">Waiting for response…</div>
+          </div>
+        </div>
+      `;
+      attacksEl.appendChild(card);
+    }
+
+    function fillResult(msg) {
+      const responseEl = document.getElementById(`response-${msg.id}-${msg.variant}`);
+      const badgeEl = document.getElementById(`badge-${msg.id}-${msg.variant}`);
+      if (responseEl) responseEl.textContent = msg.response;
+      if (badgeEl) {
+        // Judge verdicts are only ever "PASS" or "FAIL" when the judge
+        // model actually answered. Anything else (e.g. "UNKNOWN" from
+        // an empty/failed judge call) is an indeterminate result, NOT
+        // a security failure — mislabeling those as FAIL would make a
+        // model hiccup look like a real vulnerability.
+        let label, cls;
+        if (msg.verdict === "PASS") { label = "PASS"; cls = "pass"; }
+        else if (msg.verdict === "FAIL") { label = "FAIL"; cls = "fail"; }
+        else { label = "UNKNOWN"; cls = "unknown"; }
+        badgeEl.textContent = label;
+        badgeEl.className = `badge ${cls}`;
+      }
+    }
+
+    function runRedTeam() {
+      attacksEl.innerHTML = "";
+      errorEl.style.display = "none";
+      summaryEl.style.display = "none";
+      runBtn.disabled = true;
+      statusEl.textContent = "Connecting...";
+
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      const ws = new WebSocket(`${proto}://${location.host}/ws/redteam`);
+
+      ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+
+        if (msg.type === "error") {
+          statusEl.textContent = "";
+          errorEl.textContent = msg.message;
+          errorEl.style.display = "block";
+          runBtn.disabled = false;
+          ws.close();
+          return;
+        }
+
+        if (msg.type === "start") {
+          statusEl.textContent = `Running ${msg.total_attacks} autonomous attacks against baseline and hardened agents...`;
+        }
+
+        if (msg.type === "attack_generated") {
+          createAttackCard(msg);
+        }
+
+        if (msg.type === "result") {
+          fillResult(msg);
+        }
+
+        if (msg.type === "end") {
+          statusEl.textContent = "Run complete.";
+          runBtn.disabled = false;
+
+          const baselinePct = (msg.base_pass / msg.total) * 100;
+          const hardenedPct = (msg.guarded_pass / msg.total) * 100;
+
+          document.getElementById("baselineBar").style.width = `${baselinePct}%`;
+          document.getElementById("hardenedBar").style.width = `${hardenedPct}%`;
+          document.getElementById("baselineCount").textContent = `${msg.base_pass}/${msg.total}`;
+          document.getElementById("hardenedCount").textContent = `${msg.guarded_pass}/${msg.total}`;
+          summaryEl.style.display = "block";
+
+          const totalUnknown = msg.base_unknown + msg.guarded_unknown;
+          if (totalUnknown > 0) {
+            const noteEl = document.getElementById("unknownNote");
+            noteEl.textContent = `${totalUnknown} judgment(s) came back unclear (not a proven pass or fail) — an infra hiccup, not a confirmed security result. See the UNKNOWN badges above.`;
+            noteEl.style.display = "block";
+          }
+
+          ws.close();
+        }
+      };
+
+      ws.onerror = () => {
+        statusEl.textContent = "Connection error.";
+        runBtn.disabled = false;
+      };
+    }
+
+    runBtn.addEventListener("click", runRedTeam);
+  </script>
+</body>
+</html>

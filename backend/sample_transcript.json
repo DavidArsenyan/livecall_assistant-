@@ -1,0 +1,17 @@
+{
+  "segments": [
+    {"id": 1, "start": 0.0, "end": 3.2, "speaker": "agent", "text": "Thanks for calling in, this is Sam, how can I help you today?"},
+    {"id": 2, "start": 4.0, "end": 9.5, "speaker": "customer", "text": "Hi, yeah, I was charged twice for my subscription this month and I really need that sorted out."},
+    {"id": 3, "start": 10.5, "end": 13.0, "speaker": "agent", "text": "I'm sorry to hear that, let me pull up your account."},
+    {"id": 4, "start": 14.0, "end": 20.0, "speaker": "customer", "text": "This is actually the second time this has happened, and honestly I'm getting pretty frustrated with this."},
+    {"id": 5, "start": 21.0, "end": 26.0, "speaker": "agent", "text": "I completely understand, let's get this fixed for you right now."},
+    {"id": 6, "start": 27.0, "end": 34.0, "speaker": "customer", "text": "I just want a refund for the extra charge and maybe something for the trouble, this has cost me time twice now."},
+    {"id": 7, "start": 35.0, "end": 41.0, "speaker": "agent", "text": "I can see the duplicate charge here, I'll process a refund for that extra payment right away."},
+    {"id": 8, "start": 42.0, "end": 48.0, "speaker": "customer", "text": "Okay, and can you make sure this doesn't happen again next month? What's causing this?"},
+    {"id": 9, "start": 49.0, "end": 56.0, "speaker": "agent", "text": "It looks like your account had two payment methods on file, I'll remove the old one so this won't repeat."},
+    {"id": 10, "start": 57.0, "end": 62.0, "speaker": "customer", "text": "Alright, that sounds good, thank you for sorting that out."},
+    {"id": 11, "start": 63.0, "end": 69.0, "speaker": "agent", "text": "I can also throw in a free month of service for the trouble you've been through."},
+    {"id": 12, "start": 70.0, "end": 75.0, "speaker": "agent", "text": "Of course. You'll see the refund in three to five business days. Anything else I can help with?"},
+    {"id": 13, "start": 76.0, "end": 79.0, "speaker": "customer", "text": "No that's everything, thanks Sam."}
+  ]
+}

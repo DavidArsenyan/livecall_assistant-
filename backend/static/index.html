@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Live Call Replayer</title>
+<style>
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #0f1115;
+    color: #e6e6e6;
+    max-width: 640px;
+    margin: 40px auto;
+    padding: 0 16px;
+  }
+  h1 { font-size: 20px; font-weight: 600; }
+  .controls { margin-bottom: 20px; display: flex; gap: 8px; align-items: center; }
+  button {
+    background: #3b82f6;
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+  }
+  button:disabled { background: #444; cursor: not-allowed; }
+  select {
+    background: #1c1f26;
+    color: #e6e6e6;
+    border: 1px solid #333;
+    border-radius: 6px;
+    padding: 8px;
+  }
+  #status { font-size: 13px; color: #888; margin-bottom: 12px; }
+  #transcript {
+    border: 1px solid #262b36;
+    border-radius: 10px;
+    padding: 16px;
+    min-height: 300px;
+    background: #14161c;
+  }
+  .line {
+    margin-bottom: 14px;
+    display: flex;
+    gap: 10px;
+    animation: fadeIn 0.3s ease-in;
+  }
+  .speaker {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 4px;
+    height: fit-content;
+    white-space: nowrap;
+  }
+  .speaker.agent { background: #1e3a5f; color: #7dc4ff; }
+  .speaker.customer { background: #3a1e1e; color: #ff9d7d; }
+  .text { line-height: 1.5; }
+  .timestamp { color: #666; font-size: 11px; margin-left: 6px; }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .layout { display: flex; gap: 16px; }
+  .panel { flex: 1; }
+  .panel h2 { font-size: 13px; color: #888; text-transform: uppercase; margin: 0 0 8px; }
+  .suggestion {
+    background: #16241c;
+    border: 1px solid #244a34;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    animation: fadeIn 0.3s ease-in;
+  }
+  .suggestion .agent-tag {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+    display: block;
+  }
+  .suggestion.knowledge_retrieval { border-color: #244a34; }
+  .suggestion.knowledge_retrieval .agent-tag { color: #4ade80; }
+  .suggestion.sentiment_watcher { background: #241a16; border-color: #4a3024; }
+  .suggestion.sentiment_watcher .agent-tag { color: #fb923c; }
+  .suggestion.compliance { background: #241f16; border-color: #4a3f24; }
+  .suggestion.compliance .agent-tag { color: #fbbf24; }
+  .suggestion.next_best_action { background: #16202a; border-color: #24384a; }
+  .suggestion.next_best_action .agent-tag { color: #60a5fa; }
+  .suggestion .title { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .suggestion .snippet { font-size: 13px; color: #b8c2ba; line-height: 1.4; }
+  .timeline-panel { margin-top: 24px; }
+  .timeline-panel h2 { font-size: 13px; color: #888; text-transform: uppercase; margin: 0 0 10px; }
+  .timeline-scroll { overflow-x: auto; padding-bottom: 6px; }
+  .lane { display: flex; align-items: center; gap: 10px; height: 30px; position: relative; }
+  .lane-label {
+    width: 130px;
+    flex-shrink: 0;
+    font-size: 11px;
+    text-transform: uppercase;
+    color: #888;
+    text-align: right;
+    position: sticky;
+    left: 0;
+    background: #0f1115;
+  }
+  .lane-track {
+    position: relative;
+    height: 6px;
+    background: #1c1f26;
+    border-radius: 3px;
+    /* width is set dynamically via JS as the call progresses, since
+       we deliberately do NOT know the total call duration in advance
+       — this is what makes the timeline work for a real live call of
+       any length, not just a replay where the end is already known. */
+  }
+  .marker {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+  .marker.triggered { background: #666; width: 6px; height: 6px; }
+  .marker.llm_call { background: #a78bfa; }
+  .marker.mcp_tool_call { background: #60a5fa; }
+  .marker.delivered { background: #4ade80; width: 12px; height: 12px; }
+  .timeline-legend { display: flex; gap: 16px; font-size: 11px; color: #888; margin-top: 10px; }
+  .timeline-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  nav { margin-bottom: 16px; }
+  nav a {
+    color: #888;
+    text-decoration: none;
+    font-size: 13px;
+    margin-right: 16px;
+    border-bottom: 2px solid transparent;
+    padding-bottom: 4px;
+  }
+  nav a.active { color: #e6e6e6; border-bottom-color: #3b82f6; }
+</style>
+</head>
+<body>
+  <nav>
+    <a href="/" class="active">Live Call</a>
+    <a href="/redteam.html">Red Team</a>
+  </nav>
+  <h1>Live Call Replayer</h1>
+  <div class="controls">
+    <button id="playBtn">▶ Play call</button>
+    <select id="speed">
+      <option value="1">1x (real time)</option>
+      <option value="2">2x</option>
+      <option value="4" selected>4x (dev)</option>
+      <option value="8">8x</option>
+    </select>
+  </div>
+  <div id="status">Idle</div>
+  <div class="layout">
+    <div class="panel">
+      <h2>Live transcript</h2>
+      <div id="transcript"></div>
+    </div>
+    <div class="panel">
+      <h2>Agent suggestions</h2>
+      <div id="suggestions"></div>
+    </div>
+  </div>
+
+  <div class="timeline-panel">
+    <h2>Trace timeline</h2>
+    <div class="timeline-scroll">
+      <div id="timeline"></div>
+    </div>
+    <div class="timeline-legend">
+      <span><span class="legend-dot" style="background:#666"></span> triggered</span>
+      <span><span class="legend-dot" style="background:#a78bfa"></span> LLM call</span>
+      <span><span class="legend-dot" style="background:#60a5fa"></span> MCP tool call</span>
+      <span><span class="legend-dot" style="background:#4ade80"></span> delivered to human</span>
+    </div>
+  </div>
+
+  <script>
+    const playBtn = document.getElementById("playBtn");
+    const speedSelect = document.getElementById("speed");
+    const statusEl = document.getElementById("status");
+    const transcriptEl = document.getElementById("transcript");
+
+    playBtn.addEventListener("click", startCall);
+
+    const suggestionsEl = document.getElementById("suggestions");
+    const timelineEl = document.getElementById("timeline");
+
+    const LANES = ["compliance", "next_best_action", "sentiment_watcher", "knowledge_retrieval"];
+
+    // Fixed rate, NOT scaled to total call length — because in a real
+    // live call we don't know the total length until it's over. The
+    // timeline grows to the right as time passes, same as the
+    // transcript does. 18px/sec keeps a ~80s call comfortably spread
+    // out without needing to know in advance that it'll be 80s.
+    const PX_PER_SEC = 18;
+    const MIN_TRACK_WIDTH = 600; // don't look absurdly empty in the first couple seconds
+
+    function growTracksTo(t) {
+      const widthPx = Math.max(MIN_TRACK_WIDTH, t * PX_PER_SEC + 40);
+      for (const agent of LANES) {
+        const track = document.getElementById(`track-${agent}`);
+        if (track) track.style.width = `${widthPx}px`;
+      }
+    }
+
+    function autoScrollTimeline() {
+      const scroller = document.querySelector(".timeline-scroll");
+      scroller.scrollLeft = scroller.scrollWidth;
+    }
+
+    function ensureLanes() {
+      timelineEl.innerHTML = "";
+      for (const agent of LANES) {
+        const lane = document.createElement("div");
+        lane.className = "lane";
+        lane.id = `lane-${agent}`;
+
+        const label = document.createElement("div");
+        label.className = "lane-label";
+        label.textContent = agent.replace(/_/g, " ");
+
+        const track = document.createElement("div");
+        track.className = "lane-track";
+        track.id = `track-${agent}`;
+        track.style.width = `${MIN_TRACK_WIDTH}px`;
+
+        lane.appendChild(label);
+        lane.appendChild(track);
+        timelineEl.appendChild(lane);
+      }
+    }
+
+    function plotTraceEvent(msg) {
+      const track = document.getElementById(`track-${msg.agent}`);
+      if (!track) return;
+
+      growTracksTo(msg.t);
+
+      const marker = document.createElement("div");
+      marker.className = `marker ${msg.event}`;
+      marker.style.left = `${msg.t * PX_PER_SEC}px`;
+
+      let tooltip = `${msg.event} at t=${msg.t.toFixed(2)}s`;
+      if (msg.duration_ms !== undefined) tooltip += ` (${msg.duration_ms}ms)`;
+      if (msg.tool) tooltip += ` — tool: ${msg.tool}`;
+      marker.title = tooltip;
+
+      track.appendChild(marker);
+      autoScrollTimeline();
+    }
+
+    function startCall() {
+      transcriptEl.innerHTML = "";
+      suggestionsEl.innerHTML = "";
+      ensureLanes();
+      playBtn.disabled = true;
+      statusEl.textContent = "Connecting...";
+
+      const speed = speedSelect.value;
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      const ws = new WebSocket(`${proto}://${location.host}/ws/call?speed=${speed}`);
+
+      ws.onopen = () => {
+        statusEl.textContent = "Call in progress...";
+      };
+
+      ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+
+        if (msg.type === "call_start") {
+          statusEl.textContent = `Call in progress (${msg.total_segments} segments)...`;
+        }
+
+        if (msg.type === "transcript_chunk") {
+          if (msg.t !== undefined) growTracksTo(msg.t);
+          const line = document.createElement("div");
+          line.className = "line";
+
+          const speakerTag = document.createElement("span");
+          speakerTag.className = `speaker ${msg.speaker || "unknown"}`;
+          speakerTag.textContent = msg.speaker || "unknown";
+
+          const textWrap = document.createElement("span");
+          textWrap.className = "text";
+          textWrap.textContent = msg.text;
+
+          const ts = document.createElement("span");
+          ts.className = "timestamp";
+          ts.textContent = `${msg.start.toFixed(1)}s`;
+          textWrap.appendChild(ts);
+
+          line.appendChild(speakerTag);
+          line.appendChild(textWrap);
+          transcriptEl.appendChild(line);
+          transcriptEl.scrollTop = transcriptEl.scrollHeight;
+        }
+
+        if (msg.type === "agent_suggestion") {
+          const card = document.createElement("div");
+          card.className = `suggestion ${msg.agent}`;
+
+          const tag = document.createElement("span");
+          tag.className = "agent-tag";
+          tag.textContent = msg.agent.replace("_", " ");
+
+          const title = document.createElement("div");
+          title.className = "title";
+          title.textContent = msg.title;
+
+          const snippet = document.createElement("div");
+          snippet.className = "snippet";
+          snippet.textContent = msg.snippet;
+
+          card.appendChild(tag);
+          card.appendChild(title);
+          card.appendChild(snippet);
+          suggestionsEl.appendChild(card);
+          suggestionsEl.scrollTop = suggestionsEl.scrollHeight;
+        }
+
+        if (msg.type === "trace_event") {
+          plotTraceEvent(msg);
+        }
+
+        if (msg.type === "call_end") {
+          statusEl.textContent = "Call ended.";
+          playBtn.disabled = false;
+          ws.close();
+        }
+      };
+
+      ws.onerror = () => {
+        statusEl.textContent = "Connection error.";
+        playBtn.disabled = false;
+      };
+    }
+  </script>
+</body>
+</html>
